@@ -1,0 +1,13 @@
+# Post-consolidation repo prompt — Financial Flow Pro
+Base: Main, consolidation commit 06f3b89. The original PRD remains authoritative.
+## Extraction
+React 18 / JavaScript, React Router 7, CRA/CRACO, Tailwind 3, Radix/shadcn, Recharts 3, axios; Python FastAPI/Pydantic, MongoDB/Motor, JWT, Plaid REST, Gemini, ReportLab. Vercel builds frontend only. Existing /api routes, user-scoped documents, design tokens and data-testid conventions are contracts. Consolidation imports mobile nav, responsive ledger/dashboard, explicit dashboard states; no second database or fake Plaid.
+## Implementation prompt
+Improve this consolidated Financial Flow Pro incrementally, retaining every PRD capability (bank/payment provider consolidation including Stripe/OnePay as future adapters, manual ledger, customizable AI reports and PDFs, weekly advisor). Prioritize security and financial integrity: eliminate unverified identity login and open demo defaults, validate OAuth state and verified identity, avoid tokens in query strings; constrain account IDs to their owner; use exact cents for aggregation; distinguish expenses from income; prevent false success and incomplete bank sync, maintain stable provider IDs; implement filtered ledger CSV export and paging; use mobile-friendly accessible controls, loading/error/empty states and reduced motion. Preserve existing API routes and response fields unless explicitly documented; real integrations must be credential-gated; do not claim untested functionality. Add isolated regression tests and maintain setup documentation. Refactor risky changes incrementally, validate existing data compatibility. Output complete changed files in repository, diff summary, test commands/results, environment requirements and remaining risks. Verify Vercel deployment by commit SHA; distinguish frontend build from backend readiness.
+## Hard constraints
+No new dependencies without approval; no framework/database migration, no fake bank connection, no destructive migration, no storing bank credentials in client, no invented API/versions, no secret disclosure. Mobile-first 320–1440px, keyboard accessibility and WCAG AA target; preserve existing test IDs. Use existing libraries and conventions.
+## Locked decisions / integrity checks
+- Keep React/FastAPI/MongoDB and existing repo? Yes, per consolidation agreement.
+- Retain original PRD providers and customized reports? Yes, explicitly confirmed.
+- Prioritize financial/security correctness before expanding provider adapters? Assumed yes, reversible and consistent with review.
+- No new dependency or database migration without approval; follow-up choices: hosting for Python API and provider credentials.
