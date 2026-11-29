@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
-from motor.motor_asyncio import AsyncIOMotorClient
+from postgres import Database
 from passlib.context import CryptContext
 from pydantic import BaseModel, EmailStr, Field
 import requests
@@ -28,8 +28,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 # Environment
-mongo_url = os.environ["MONGO_URL"]
-db_name = os.environ["DB_NAME"]
+database_url = os.environ["DATABASE_URL"]
 jwt_secret = os.environ["JWT_SECRET"]
 jwt_algorithm = os.environ.get("JWT_ALGORITHM", "HS256")
 token_expiry_minutes = int(os.environ.get("TOKEN_EXPIRY_MINUTES", "1440"))
@@ -39,12 +38,12 @@ gemini_api_key = os.environ.get("GEMINI_API_KEY")
 gemini_model = os.environ.get("GEMINI_MODEL")
 
 # Services
-client = AsyncIOMotorClient(mongo_url)
-db = client[db_name]
+db = Database(database_url)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await db.connect()
     demo_email = "demo@aurafinance.app"
     existing = await db.users.find_one({"email": demo_email}, {"_id": 0})
     if os.environ.get("ENABLE_DEMO_ACCOUNT") == "true" and not existing:
@@ -65,7 +64,7 @@ async def lifespan(app: FastAPI):
             {"$set": {"full_name": "Financial Flow Demo", "updated_at": now_iso()}},
         )
     yield
-    client.close()
+    await db.close()
 
 
 app = FastAPI(title="Financial Flow API", lifespan=lifespan)
@@ -655,6 +654,7 @@ async def root() -> dict[str, str]:
 
 @api_router.get("/health")
 async def health_check() -> dict[str, str]:
+    await db.ping()
     return {"status": "healthy", "timestamp": now_iso()}
 
 
