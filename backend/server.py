@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 import io
+import re
+import secrets
+from decimal import Decimal, ROUND_HALF_UP
 import logging
 import os
 from pathlib import Path
@@ -44,7 +47,7 @@ db = client[db_name]
 async def lifespan(app: FastAPI):
     demo_email = "demo@aurafinance.app"
     existing = await db.users.find_one({"email": demo_email}, {"_id": 0})
-    if not existing:
+    if os.environ.get("ENABLE_DEMO_ACCOUNT") == "true" and not existing:
         demo_user = {
             "id": str(uuid.uuid4()),
             "email": demo_email,
@@ -56,7 +59,7 @@ async def lifespan(app: FastAPI):
         }
         await db.users.insert_one(dict(demo_user))
         logger.info("Seeded demo account: %s", demo_email)
-    elif existing.get("full_name") in {"Demo User", "Financial Flow Demo User"}:
+    elif existing and os.environ.get("ENABLE_DEMO_ACCOUNT") == "true" and existing.get("full_name") in {"Demo User", "Financial Flow Demo User"}:
         await db.users.update_one(
             {"id": existing["id"]},
             {"$set": {"full_name": "Financial Flow Demo", "updated_at": now_iso()}},
@@ -104,7 +107,7 @@ async def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid token") from error
 
     user_doc = await db.users.find_one({"id": user_id}, {"_id": 0})
-    if not user_doc:
+    if not user_doc or (user_doc.get("email") == "demo@aurafinance.app" and os.environ.get("ENABLE_DEMO_ACCOUNT") != "true"):
         raise HTTPException(status_code=401, detail="User not found")
     return user_doc
 
@@ -181,23 +184,26 @@ def build_pdf_bytes(title: str, content: str) -> bytes:
     return buffer.getvalue()
 
 
+def money_sum(values) -> float:
+    return float(sum((Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) for value in values), Decimal("0")))
+
+
 def summarize_transactions(transactions: list[dict[str, Any]]) -> dict[str, Any]:
-    income = round(sum(tx["amount"] for tx in transactions if tx["direction"] == "income"), 2)
-    expenses = round(
-        sum(tx["amount"] for tx in transactions if tx["direction"] == "expense"),
-        2,
-    )
-    by_category: dict[str, float] = {}
+    income = money_sum(tx["amount"] for tx in transactions if tx["direction"] == "income")
+    expenses = money_sum(tx["amount"] for tx in transactions if tx["direction"] == "expense")
+    by_category: dict[str, Decimal] = {}
     for tx in transactions:
+        if tx.get("direction") != "expense":
+            continue
         category = tx.get("category") or "uncategorized"
-        by_category[category] = by_category.get(category, 0.0) + tx["amount"]
+        by_category[category] = by_category.get(category, Decimal("0")) + Decimal(str(tx["amount"])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     sorted_categories = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
     return {
         "income": income,
         "expenses": expenses,
         "net": round(income - expenses, 2),
-        "top_categories": sorted_categories[:5],
+        "top_categories": [(key, float(value)) for key, value in sorted_categories[:5]],
         "transaction_count": len(transactions),
     }
 
@@ -233,20 +239,16 @@ def week_range_strings() -> dict[str, str]:
 
 
 def transactions_summary_window(transactions: list[dict[str, Any]]) -> dict[str, Any]:
-    income = round(
-        sum(float(tx.get("amount", 0.0)) for tx in transactions if tx.get("direction") == "income"),
-        2,
-    )
-    expenses = round(
-        sum(float(tx.get("amount", 0.0)) for tx in transactions if tx.get("direction") == "expense"),
-        2,
-    )
+    income = money_sum(tx.get("amount", 0) for tx in transactions if tx.get("direction") == "income")
+    expenses = money_sum(tx.get("amount", 0) for tx in transactions if tx.get("direction") == "expense")
     net = round(income - expenses, 2)
     income_cost_ratio = round(income / expenses, 2) if expenses > 0 else (99.0 if income > 0 else 0.0)
     savings_rate = round(net / income, 3) if income > 0 else 0.0
 
     category_totals: dict[str, float] = {}
     for tx in transactions:
+        if tx.get("direction") != "expense":
+            continue
         category = (tx.get("category") or "uncategorized").lower()
         category_totals[category] = category_totals.get(category, 0.0) + float(tx.get("amount", 0.0))
 
@@ -689,6 +691,8 @@ async def auth_register(payload: UserRegister) -> AuthResponse:
 
 @api_router.post("/auth/login", response_model=AuthResponse)
 async def auth_login(payload: UserLogin) -> AuthResponse:
+    if payload.email.lower() == "demo@aurafinance.app" and os.environ.get("ENABLE_DEMO_ACCOUNT") != "true":
+        raise HTTPException(status_code=401, detail="Invalid credentials")
     user_doc = await db.users.find_one({"email": payload.email.lower()}, {"_id": 0})
     if not user_doc or not user_doc.get("password_hash"):
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -707,36 +711,7 @@ async def auth_login(payload: UserLogin) -> AuthResponse:
 
 @api_router.post("/auth/google-login", response_model=AuthResponse)
 async def auth_google_login(payload: GoogleLoginInput) -> AuthResponse:
-    user_doc = await db.users.find_one({"email": payload.email.lower()}, {"_id": 0})
-    if user_doc:
-        await db.users.update_one(
-            {"id": user_doc["id"]},
-            {
-                "$set": {
-                    "google_id": payload.google_id,
-                    "full_name": payload.full_name.strip(),
-                    "updated_at": now_iso(),
-                }
-            },
-        )
-        user_doc["google_id"] = payload.google_id
-        user_doc["full_name"] = payload.full_name.strip()
-        user_doc["updated_at"] = now_iso()
-    else:
-        user_doc = {
-            "id": str(uuid.uuid4()),
-            "email": payload.email.lower(),
-            "full_name": payload.full_name.strip(),
-            "password_hash": None,
-            "google_id": payload.google_id,
-            "created_at": now_iso(),
-            "updated_at": now_iso(),
-        }
-        await db.users.insert_one(dict(user_doc))
-
-    token = create_token(user_doc["id"], user_doc["email"])
-    safe_user = {k: v for k, v in user_doc.items() if k != "password_hash"}
-    return AuthResponse(token=token, user=safe_user)
+    raise HTTPException(status_code=410, detail="Use verified Google OAuth sign-in.")
 
 
 @api_router.get("/auth/google/start")
@@ -749,6 +724,7 @@ async def auth_google_start(request: Request) -> RedirectResponse:
 
     origin = str(request.base_url).rstrip("/")
     redirect_uri = f"{origin}/api/auth/google/callback"
+    state = secrets.token_urlsafe(32)
     query = urlencode(
         {
             "client_id": google_client_id,
@@ -756,15 +732,22 @@ async def auth_google_start(request: Request) -> RedirectResponse:
             "response_type": "code",
             "scope": "openid email profile",
             "prompt": "select_account",
+            "state": state,
         }
     )
-    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{query}")
+    response = RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{query}")
+    response.set_cookie("google_oauth_state", state, max_age=600, httponly=True, secure=request.url.scheme == "https", samesite="lax", path="/api/auth/google")
+    return response
 
 
 @api_router.get("/auth/google/callback")
-async def auth_google_callback(request: Request, code: str = Query(...)) -> RedirectResponse:
+async def auth_google_callback(request: Request, code: str = Query(...), state: str = Query(...)) -> RedirectResponse:
     if not google_oauth_enabled():
         raise HTTPException(status_code=400, detail="Google OAuth is not configured")
+
+    expected = request.cookies.get("google_oauth_state", "")
+    if not expected or not secrets.compare_digest(expected, state):
+        raise HTTPException(status_code=400, detail="Invalid OAuth state")
 
     origin = str(request.base_url).rstrip("/")
     redirect_uri = f"{origin}/api/auth/google/callback"
@@ -796,7 +779,7 @@ async def auth_google_callback(request: Request, code: str = Query(...)) -> Redi
     email = profile.get("email")
     sub = profile.get("sub")
     name = profile.get("name") or "Google User"
-    if not email or not sub:
+    if not email or not sub or profile.get("email_verified") is not True or email.lower() == "demo@aurafinance.app":
         raise HTTPException(status_code=400, detail="Google profile missing required fields")
 
     user_doc = await db.users.find_one({"email": email.lower()}, {"_id": 0})
@@ -823,8 +806,31 @@ async def auth_google_callback(request: Request, code: str = Query(...)) -> Redi
         }
         await db.users.insert_one(dict(user_doc))
 
-    token = create_token(user_doc["id"], email.lower())
-    return RedirectResponse(f"{origin}/auth/google-callback?token={token}")
+    # Single-use, short-lived exchange code, not a session token in a URL.
+    exchange_code = secrets.token_urlsafe(32)
+    await db.oauth_codes.insert_one({"code": exchange_code, "user_id": user_doc["id"], "expires": now_iso_after(120)})
+    frontend_origin = (os.environ.get("FRONTEND_ORIGIN") or origin).rstrip("/")
+    response = RedirectResponse(f"{frontend_origin}/auth/google-callback#code={exchange_code}")
+    response.delete_cookie("google_oauth_state", path="/api/auth/google")
+    return response
+
+
+def now_iso_after(seconds: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+
+
+@api_router.post("/auth/google/exchange")
+async def auth_google_exchange(payload: dict[str, Any]) -> dict[str, str]:
+    code = payload.get("code")
+    if not isinstance(code, str) or not code:
+        raise HTTPException(status_code=400, detail="Invalid exchange code")
+    record = await db.oauth_codes.find_one_and_delete({"code": code, "expires": {"$gt": now_iso()}})
+    if not record:
+        raise HTTPException(status_code=401, detail="Invalid or expired exchange code")
+    user = await db.users.find_one({"id": record["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return {"token": create_token(user["id"], user["email"])}
 
 
 @api_router.get("/auth/me")
@@ -970,6 +976,7 @@ async def sync_plaid_item(
             "access_token": access_token,
             "start_date": start_date.isoformat(),
             "end_date": end_date.isoformat(),
+            "options": {"count": 500, "offset": 0},
         },
         timeout=30,
     )
@@ -978,7 +985,23 @@ async def sync_plaid_item(
     pending_reason = None
     if transactions_response.status_code < 400:
         transaction_body = transactions_response.json()
-        for tx in transaction_body.get("transactions", []):
+        imported = transaction_body.get("transactions", [])
+        total = transaction_body.get("total_transactions", len(imported))
+        while len(imported) < total:
+            page_response = requests.post(
+                f"{plaid_base_url()}/transactions/get",
+                json={"client_id": plaid_client_id, "secret": plaid_secret, "access_token": access_token,
+                      "start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+                      "options": {"count": 500, "offset": len(imported)}}, timeout=30)
+            if page_response.status_code >= 400:
+                raise HTTPException(status_code=502, detail="Plaid transaction pagination failed")
+            page = page_response.json().get("transactions", [])
+            if not page:
+                raise HTTPException(status_code=502, detail="Plaid returned incomplete transaction history")
+            imported.extend(page)
+        for tx in imported:
+            if not tx.get("transaction_id"):
+                continue
             raw_amount = float(tx.get("amount") or 0.0)
             direction = "expense" if raw_amount >= 0 else "income"
             amount = round(abs(raw_amount), 2)
@@ -1044,10 +1067,11 @@ async def sync_plaid_item(
         else:
             raise HTTPException(status_code=400, detail="Failed to sync Plaid transactions")
 
-    await db.plaid_items.update_one(
-        {"id": item["id"]},
-        {"$set": {"last_synced_at": now_iso()}},
-    )
+    if not transactions_pending:
+        await db.plaid_items.update_one(
+            {"id": item["id"]},
+            {"$set": {"last_synced_at": now_iso()}},
+        )
 
     return {
         "saved_accounts": saved_accounts,
@@ -1266,6 +1290,8 @@ async def create_manual_transaction(
     except ValueError as error:
         raise HTTPException(status_code=400, detail="transaction_date must be YYYY-MM-DD") from error
 
+    if payload.account_id and not await db.accounts.find_one({"id": payload.account_id, "user_id": current_user["id"]}):
+        raise HTTPException(status_code=400, detail="Account not found")
     tx_doc = {
         "id": str(uuid.uuid4()),
         "user_id": current_user["id"],
@@ -1312,7 +1338,7 @@ async def list_transactions(
             date_filters["$lte"] = end_date
         query["transaction_date"] = date_filters
     if search:
-        query["description"] = {"$regex": search, "$options": "i"}
+        query["description"] = {"$regex": re.escape(search), "$options": "i"}
 
     skip_count = (page - 1) * limit
     cursor = (
@@ -1346,15 +1372,9 @@ async def dashboard_summary(
         .to_list(1000)
     )
 
-    total_balance = round(sum(float(acc.get("current_balance") or 0) for acc in accounts), 2)
-    income = round(
-        sum(tx["amount"] for tx in transactions if tx.get("direction") == "income"),
-        2,
-    )
-    expenses = round(
-        sum(tx["amount"] for tx in transactions if tx.get("direction") == "expense"),
-        2,
-    )
+    total_balance = money_sum(acc.get("current_balance") or 0 for acc in accounts)
+    income = money_sum(tx["amount"] for tx in transactions if tx.get("direction") == "income")
+    expenses = money_sum(tx["amount"] for tx in transactions if tx.get("direction") == "expense")
 
     monthly_index: dict[str, dict[str, Any]] = {}
     for tx in transactions:

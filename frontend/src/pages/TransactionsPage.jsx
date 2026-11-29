@@ -27,19 +27,27 @@ export default function TransactionsPage() {
   const [formData, setFormData] = useState(defaultForm);
   const [transactions, setTransactions] = useState([]);
   const [accounts, setAccounts] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [status, setStatus] = useState("loading");
+  const [exporting, setExporting] = useState(false);
 
   const loadPageData = useCallback(async () => {
+    setStatus("loading");
     try {
       const [transactionsResponse, accountsResponse] = await Promise.all([
-        api.get("/transactions", { params: { ...appliedFilters, limit: 100, page: 1 } }),
+        api.get("/transactions", { params: { ...appliedFilters, limit: 100, page } }),
         api.get("/connections/accounts"),
       ]);
       setTransactions(transactionsResponse.data.transactions || []);
       setAccounts(accountsResponse.data.accounts || []);
+      setPages(Math.max(1, transactionsResponse.data.pagination?.pages || 1));
+      setStatus("ready");
     } catch {
+      setStatus("error");
       toast.error("Failed to load transactions");
     }
-  }, [appliedFilters]);
+  }, [appliedFilters, page]);
 
   useEffect(() => {
     loadPageData();
@@ -59,6 +67,33 @@ export default function TransactionsPage() {
     } catch (error) {
       toast.error(error?.response?.data?.detail || "Unable to add transaction");
     }
+  };
+
+  const exportLedger = async () => {
+    setExporting(true);
+    try {
+      const rows = [];
+      let current = 1;
+      let totalPages = 1;
+      do {
+        const { data } = await api.get("/transactions", { params: { ...appliedFilters, limit: 100, page: current } });
+        rows.push(...data.transactions);
+        totalPages = data.pagination.pages;
+        current += 1;
+      } while (current <= totalPages);
+      const fields = ["transaction_date", "description", "provider", "category", "direction", "amount", "source"];
+      const cell = (value) => {
+        let text = String(value ?? "");
+        if (/^[\s]*[=+@-]/.test(text) || /^[\t\r]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
+      };
+      const csv = [fields.join(","), ...rows.map(tx => fields.map(field => cell(tx[field])).join(","))].join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url; link.download = "financial-flow-ledger.csv"; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { toast.error("Unable to export ledger"); }
+    finally { setExporting(false); }
   };
 
   return (
@@ -189,7 +224,7 @@ export default function TransactionsPage() {
               type="button"
               data-testid="transaction-apply-filters-button"
               className="rounded-lg bg-[#4A6741] px-4 py-2 text-sm font-medium text-white"
-              onClick={() => setAppliedFilters(filterInputs)}
+              onClick={() => { setPage(1); setAppliedFilters(filterInputs); }}
             >
               Apply filters
             </button>
@@ -198,6 +233,7 @@ export default function TransactionsPage() {
               data-testid="transaction-reset-filters-button"
               className="rounded-lg border border-stone-200 px-4 py-2 text-sm font-medium"
               onClick={() => {
+                setPage(1);
                 setFilterInputs(defaultFilters);
                 setAppliedFilters(defaultFilters);
               }}
@@ -209,7 +245,13 @@ export default function TransactionsPage() {
       </section>
 
       <section className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm" data-testid="transaction-table-card">
-        <h3 className="text-xl font-bold" data-testid="transaction-table-title">Transaction ledger</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-xl font-bold" data-testid="transaction-table-title">Transaction ledger</h3>
+          <button type="button" disabled={exporting || status !== "ready"} onClick={exportLedger} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">{exporting ? "Exporting…" : "Download CSV"}</button>
+        </div>
+        {status === "loading" && <p role="status">Loading transactions…</p>}
+        {status === "error" && <p role="alert">Unable to load transactions. <button onClick={loadPageData} className="underline">Retry</button></p>}
+        {status === "ready" && <>
         <div className="custom-scrollbar mt-4 overflow-x-auto" data-testid="transaction-table-wrapper">
           <table className="min-w-full text-left text-sm">
             <thead>
@@ -243,6 +285,11 @@ export default function TransactionsPage() {
             </p>
           )}
         </div>
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <button disabled={page <= 1} onClick={() => setPage(n => n - 1)} className="rounded border px-3 py-2 disabled:opacity-50">Previous</button>
+          <span>Page {page} of {pages}</span>
+          <button disabled={page >= pages} onClick={() => setPage(n => n + 1)} className="rounded border px-3 py-2 disabled:opacity-50">Next</button>
+        </div></>}
       </section>
     </div>
   );

@@ -2,16 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
-import { resolveGoogleRedirectResult } from "@/lib/firebase";
 
-const GOOGLE_REDIRECT_FLAG = "google-redirect-pending";
 
 const heroImage =
   "https://static.prod-images.emergentagent.com/jobs/522d1ae5-e3a1-4a99-90c4-276bd1db41d5/images/3067d5d0c23655b3bd7934e2b86bf899036a2fd224dc234b027724f3ae1d11e2.png";
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login, register, googleLogin, isAuthenticated } = useAuth();
+  const { login, register, isAuthenticated } = useAuth();
   const [mode, setMode] = useState("login");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -25,42 +23,6 @@ export default function LoginPage() {
       navigate("/dashboard");
     }
   }, [isAuthenticated, navigate]);
-
-  useEffect(() => {
-    if (!sessionStorage.getItem(GOOGLE_REDIRECT_FLAG)) {
-      return;
-    }
-
-    let mounted = true;
-
-    const consumeRedirectResult = async () => {
-      try {
-        const result = await resolveGoogleRedirectResult();
-        const googleUser = result?.user;
-        if (!googleUser?.email || !googleUser?.uid || !mounted) {
-          return;
-        }
-
-        sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
-        await googleLogin({
-          email: googleUser.email,
-          full_name: googleUser.displayName || "Google User",
-          google_id: googleUser.uid,
-        });
-        navigate("/dashboard");
-      } catch (error) {
-        sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
-        if (mounted) {
-          toast.error(error?.message || "Google redirect sign-in failed");
-        }
-      }
-    };
-
-    consumeRedirectResult();
-    return () => {
-      mounted = false;
-    };
-  }, [googleLogin, navigate]);
 
   const submitForm = async (event) => {
     event.preventDefault();
@@ -81,7 +43,6 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = () => {
     const backendUrl = process.env.REACT_APP_BACKEND_URL || "";
-    sessionStorage.setItem(GOOGLE_REDIRECT_FLAG, "1");
     window.location.href = `${backendUrl}/api/auth/google/start`;
   };
 
