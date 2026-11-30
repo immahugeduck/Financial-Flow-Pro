@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 
 
 const heroImage =
-  "https://static.prod-images.emergentagent.com/jobs/522d1ae5-e3a1-4a99-90c4-276bd1db41d5/images/3067d5d0c23655b3bd7934e2b86bf899036a2fd224dc234b027724f3ae1d11e2.png";
+  "/financial-workspace.svg";
 
 export default function LoginPage() {
   const navigate = useNavigate();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 
@@ -31,6 +31,25 @@ export default function TransactionsPage() {
   const [pages, setPages] = useState(1);
   const [status, setStatus] = useState("loading");
   const [exporting, setExporting] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const formRef = useRef(null);
+
+  const startEdit = (tx) => {
+    setEditingId(tx.id);
+    setFormData({
+      provider: tx.provider, account_id: tx.account_id || "", amount: String(tx.amount),
+      direction: tx.direction, category: tx.category, description: tx.description,
+      transaction_date: tx.transaction_date,
+    });
+    formRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
+    formRef.current?.querySelector("select")?.focus({ preventScroll: true });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setFormData(defaultForm);
+  };
 
   const loadPageData = useCallback(async () => {
     setStatus("loading");
@@ -55,18 +74,35 @@ export default function TransactionsPage() {
 
   const submitTransaction = async (event) => {
     event.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
-      await api.post("/transactions/manual", {
-        ...formData,
-        amount: Number(formData.amount),
-        account_id: formData.account_id || null,
-      });
-      toast.success("Transaction added");
-      setFormData(defaultForm);
-      loadPageData();
+      const payload = { ...formData, amount: Number(formData.amount), account_id: formData.account_id || null };
+      if (editingId) {
+        await api.put(`/transactions/manual/${editingId}`, payload);
+      } else {
+        await api.post("/transactions/manual", payload);
+      }
+      toast.success(editingId ? "Transaction updated" : "Transaction added");
+      cancelEdit();
+      await loadPageData();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || "Unable to add transaction");
-    }
+      toast.error(typeof error?.response?.data?.detail === "string" ? error.response.data.detail : "Unable to save transaction");
+    } finally { setSaving(false); }
+  };
+
+  const deleteTransaction = async (tx) => {
+    if (saving || !window.confirm(`Delete "${tx.description}" ($${Number(tx.amount).toFixed(2)})? This cannot be undone.`)) return;
+    setSaving(true);
+    try {
+      await api.delete(`/transactions/manual/${tx.id}`);
+      if (editingId === tx.id) cancelEdit();
+      toast.success("Transaction deleted");
+      if (transactions.length === 1 && page > 1) setPage(n => n - 1);
+      else await loadPageData();
+    } catch {
+      toast.error("Unable to delete transaction");
+    } finally { setSaving(false); }
   };
 
   const exportLedger = async () => {
@@ -106,8 +142,8 @@ export default function TransactionsPage() {
       </section>
 
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-2" data-testid="transactions-layout-grid">
-        <form className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm" onSubmit={submitTransaction} data-testid="transaction-create-form">
-          <h3 className="text-xl font-bold" data-testid="transaction-create-title">Add transaction</h3>
+        <form ref={formRef} className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm" onSubmit={submitTransaction} data-testid="transaction-create-form">
+          <h3 className="text-xl font-bold" data-testid="transaction-create-title">{editingId ? "Edit transaction" : "Add transaction"}</h3>
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             <select
               value={formData.provider}
@@ -138,6 +174,7 @@ export default function TransactionsPage() {
               required
               type="number"
               step="0.01"
+              min="0.01"
               placeholder="Amount"
               value={formData.amount}
               className="rounded-md border border-stone-200 px-3 py-2"
@@ -180,11 +217,13 @@ export default function TransactionsPage() {
           </div>
           <button
             type="submit"
+            disabled={saving}
             data-testid="transaction-submit-button"
             className="mt-4 w-full rounded-lg bg-[#4A6741] px-4 py-3 text-sm font-medium text-white hover:bg-[#3D5636]"
           >
-            Save transaction
+            {saving ? "Saving…" : editingId ? "Save changes" : "Save transaction"}
           </button>
+          {editingId && <button type="button" disabled={saving} onClick={cancelEdit} className="mt-2 w-full rounded-lg border px-4 py-3 text-sm">Cancel edit</button>}
         </form>
 
         <div className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm" data-testid="transaction-filters-card">
@@ -268,7 +307,14 @@ export default function TransactionsPage() {
               {transactions.map((tx) => (
                 <tr key={tx.id} className="border-b border-stone-100" data-testid={`transaction-row-${tx.id}`}>
                   <td className="px-2 py-3" data-testid={`transaction-date-${tx.id}`}>{tx.transaction_date}</td>
-                  <td className="px-2 py-3" data-testid={`transaction-description-${tx.id}`}>{tx.description}</td>
+                  <td className="px-2 py-3" data-testid={`transaction-description-${tx.id}`}>{tx.description}
+                    {tx.source === "manual" ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button type="button" disabled={saving} onClick={() => startEdit(tx)} className="rounded border px-3 py-2 text-xs font-medium disabled:opacity-50" aria-label={`Edit ${tx.description}`}>Edit</button>
+                        <button type="button" disabled={saving} onClick={() => deleteTransaction(tx)} className="rounded border border-red-200 px-3 py-2 text-xs font-medium text-red-700 disabled:opacity-50" aria-label={`Delete ${tx.description}`}>Delete</button>
+                      </div>
+                    ) : <span className="mt-1 block text-xs text-stone-500">Synced · read only</span>}
+                  </td>
                   <td className="px-2 py-3 capitalize" data-testid={`transaction-provider-${tx.id}`}>{tx.provider}</td>
                   <td className="px-2 py-3" data-testid={`transaction-category-${tx.id}`}>{tx.category}</td>
                   <td className="px-2 py-3 capitalize" data-testid={`transaction-direction-${tx.id}`}>{tx.direction}</td>

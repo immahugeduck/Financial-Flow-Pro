@@ -5,11 +5,11 @@ import { PlaidConnectButton } from "@/components/providers/PlaidConnectButton";
 
 const providerImages = {
   venmo:
-    "https://static.prod-images.emergentagent.com/jobs/522d1ae5-e3a1-4a99-90c4-276bd1db41d5/images/5f79f7afd038455f5e988b7f20a28a1adcd03f58ff1447b59aea0cadfa48c2bc.png",
+    "/provider-card.svg",
   cashapp:
-    "https://static.prod-images.emergentagent.com/jobs/522d1ae5-e3a1-4a99-90c4-276bd1db41d5/images/661ccc106c1c54c9f0b2f02d746e6c6855b7a0b2041038b4a435bb1ce68732ff.png",
+    "/provider-card.svg",
   chime:
-    "https://static.prod-images.emergentagent.com/jobs/522d1ae5-e3a1-4a99-90c4-276bd1db41d5/images/d7f5947ac856d89a0c445e754fe8b0e3da8bcc763883a8e7a57e505b0e32940d.png",
+    "/provider-card.svg",
   paypal:
     "https://images.pexels.com/photos/5437587/pexels-photo-5437587.jpeg",
   bank:

@@ -105,6 +105,13 @@ class Collection:
             assignments = ", ".join(f"{self.col(k)} = ${i}" for i,k in enumerate(values,1))
             where = self.where(query,args)
             await self.pool.execute(f"UPDATE {self.table} SET {assignments} WHERE {where}", *args)
+    async def update_and_return(self, query, values):
+        args = [self.value(k, v) for k, v in values.items()]
+        assignments = ", ".join(f"{self.col(k)} = ${i}" for i, k in enumerate(values, 1))
+        where = self.where(query, args)
+        return record(await self.pool.fetchrow(
+            f"UPDATE {self.table} SET {assignments} WHERE {where} RETURNING *", *args
+        ))
     async def count_documents(self, query):
         args = []
         where = self.where(query,args)

@@ -1311,6 +1311,54 @@ async def create_manual_transaction(
     return tx_doc
 
 
+@api_router.put("/transactions/manual/{transaction_id}")
+async def edit_manual_transaction(
+    transaction_id: str,
+    payload: ManualTransactionCreate,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    query = {"id": transaction_id, "user_id": current_user["id"], "source": "manual"}
+    if not await db.transactions.find_one(query):
+        raise HTTPException(status_code=404, detail="Manual transaction not found")
+    try:
+        parsed = parse_date_safe(payload.transaction_date)
+        if parsed.isoformat() != payload.transaction_date:
+            raise ValueError("Noncanonical date")
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="transaction_date must be YYYY-MM-DD") from error
+    if payload.account_id and not await db.accounts.find_one({"id": payload.account_id, "user_id": current_user["id"]}):
+        raise HTTPException(status_code=400, detail="Account not found")
+    values = {
+        "provider": payload.provider,
+        "account_id": payload.account_id or None,
+        "amount": round(payload.amount, 2),
+        "direction": payload.direction,
+        "category": payload.category.strip().lower(),
+        "description": payload.description.strip(),
+        "transaction_date": payload.transaction_date,
+        "updated_at": now_iso(),
+    }
+    if values["amount"] <= 0 or len(values["category"]) < 2 or len(values["description"]) < 2:
+        raise HTTPException(status_code=400, detail="Enter a positive amount, category and description")
+    result = await db.transactions.update_and_return(query, values)
+    if not result:
+        raise HTTPException(status_code=404, detail="Manual transaction not found")
+    return result
+
+
+@api_router.delete("/transactions/manual/{transaction_id}")
+async def delete_manual_transaction(
+    transaction_id: str,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, bool]:
+    deleted = await db.transactions.delete_one(
+        {"id": transaction_id, "user_id": current_user["id"], "source": "manual"}
+    )
+    if not deleted.deleted_count:
+        raise HTTPException(status_code=404, detail="Manual transaction not found")
+    return {"deleted": True}
+
+
 @api_router.get("/transactions")
 async def list_transactions(
     provider: Optional[str] = None,
