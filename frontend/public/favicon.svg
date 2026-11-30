@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ec-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#123B2B" />
+      <stop offset="100%" stop-color="#080D0B" />
+    </linearGradient>
+    <linearGradient id="ec-flow-top" x1="16" y1="30" x2="50" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="55%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#4ADE80" />
+    </linearGradient>
+    <linearGradient id="ec-flow-mid" x1="16" y1="46" x2="44" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#ec-bg)" stroke="#263A30" stroke-width="2" />
+  <path d="M18 49V26.5C18 22.3579 21.3579 19 25.5 19H40.5L47.5 14.5L44.2 25.2H26.5C25.1193 25.2 24 26.3193 24 27.7V49H18Z" fill="url(#ec-flow-top)" />
+  <path d="M27.5 34.5C27.5 32.8431 28.8431 31.5 30.5 31.5H42.5L39.6 37.5H30.5C28.8431 37.5 27.5 36.1569 27.5 34.5Z" fill="url(#ec-flow-mid)" />
+  <circle cx="46.2" cy="15.8" r="2.6" fill="#D1FAE5" />
+</svg>

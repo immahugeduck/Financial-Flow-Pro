@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Landmark, Loader2 } from "lucide-react";
 import { usePlaidLink } from "react-plaid-link";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { primaryButtonClass } from "@/components/emerald/EmeraldPrimitives";
 
 export const PlaidConnectButton = ({ onConnected }) => {
   const [linkToken, setLinkToken] = useState("");
@@ -58,9 +60,14 @@ export const PlaidConnectButton = ({ onConnected }) => {
       data-testid="connect-plaid-button"
       onClick={initializePlaid}
       disabled={loading}
-      className="rounded-lg bg-[#4A6741] px-5 py-3 text-sm font-medium text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-[#3D5636] disabled:cursor-not-allowed disabled:opacity-60"
+      className={primaryButtonClass}
     >
-      {loading ? "Preparing Plaid Link…" : "Connect with Plaid"}
+      {loading ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+      ) : (
+        <Landmark className="h-4 w-4" aria-hidden="true" />
+      )}
+      <span>{loading ? "Preparing Plaid Link…" : "Connect with Plaid"}</span>
     </button>
   );
 };
