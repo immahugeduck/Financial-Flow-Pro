@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
+  <defs>
+    <linearGradient id="ec-bg-d" x1="4" y1="4" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#123B2B" />
+      <stop offset="100%" stop-color="#080D0B" />
+    </linearGradient>
+    <linearGradient id="ec-top-d" x1="12" y1="26" x2="40" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="55%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#4ADE80" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="48" height="48" rx="12" fill="url(#ec-bg-d)" stroke="#263A30" stroke-width="1.5" />
+  <path d="M15 41V23C15 19.6863 17.6863 17 21 17H33L38.5 13.5L35.8 22H21.8C20.8059 22 20 22.8059 20 23.8V41H15Z" fill="url(#ec-top-d)" />
+  <path d="M22.5 29.5C22.5 28.1193 23.6193 27 25 27H34.5L32.2 31.8H25C23.6193 31.8 22.5 30.8807 22.5 29.5Z" fill="#10B981" />
+  <circle cx="37.4" cy="14.6" r="2" fill="#D1FAE5" />
+  <text x="62" y="29" fill="#F4F8F5" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.02em">Financial Flow</text>
+  <text x="197" y="29" fill="#4ADE80" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="0.12em">PRO</text>
+  <text x="62" y="44" fill="#9CAFA5" font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="500" letter-spacing="0.08em">CLARITY. CONTROL. CONFIDENCE.</text>
+</svg>
