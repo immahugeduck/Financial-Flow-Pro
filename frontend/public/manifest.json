@@ -1,0 +1,22 @@
+{
+  "short_name": "Flow Pro",
+  "name": "Financial Flow Pro",
+  "description": "Clarity. Control. Confidence. Track accounts, cash flow, transactions, and custom financial reports.",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#080D0B",
+  "background_color": "#080D0B"
+}

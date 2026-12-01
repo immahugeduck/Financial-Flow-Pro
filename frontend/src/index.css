@@ -2,97 +2,127 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url("https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;700;800;900&family=Work+Sans:wght@400;500;600&display=swap");
+@layer base {
+  /* Emerald Capital — Dark Mode Default */
+  :root,
+  .dark {
+    --background: 156 24% 4%;         /* #080D0B Primary background */
+    --foreground: 135 25% 96%;        /* #F4F8F5 Primary text */
+    --card: 150 24% 8%;               /* #101A15 Card background */
+    --card-foreground: 135 25% 96%;
+    --elevated: 150 29% 12%;          /* #16281F Elevated surface */
+    --forest: 157 53% 15%;            /* #123B2B Forest green */
+    --popover: 150 29% 12%;
+    --popover-foreground: 135 25% 96%;
+    --primary: 160 84% 39%;           /* #10B981 Primary emerald */
+    --primary-deep: 163 94% 24%;      /* #047857 Deep emerald */
+    --primary-foreground: 156 24% 4%;
+    --jade: 142 69% 58%;              /* #4ADE80 Jade highlight */
+    --mint: 149 80% 90%;              /* #D1FAE5 Mint highlight */
+    --secondary: 150 29% 12%;
+    --secondary-foreground: 135 25% 96%;
+    --muted: 150 24% 11%;
+    --muted-foreground: 148 11% 65%;  /* #9CAFA5 Secondary text */
+    --accent: 157 53% 15%;
+    --accent-foreground: 149 80% 90%;
+    --destructive: 0 91% 71%;         /* #F87171 Destructive */
+    --destructive-foreground: 156 24% 4%;
+    --warning: 43 96% 56%;            /* #FBBF24 Warning */
+    --warning-foreground: 156 24% 4%;
+    --border: 150 21% 19%;            /* #263A30 Border */
+    --input: 150 21% 19%;
+    --ring: 160 84% 39%;
+    --chart-1: 160 84% 39%;           /* Primary emerald */
+    --chart-2: 0 91% 71%;             /* Destructive red */
+    --chart-3: 142 69% 58%;           /* Jade highlight */
+    --chart-4: 43 96% 56%;            /* Warning amber */
+    --chart-5: 163 94% 24%;           /* Deep emerald */
+    --radius: 0.75rem;
+    color-scheme: dark;
+  }
 
-body {
-    margin: 0;
-    font-family: "Work Sans", sans-serif;
+  /* Emerald Capital — Coordinated Light Mode */
+  .light {
+    --background: 150 33% 97%;        /* #F6FAF8 */
+    --foreground: 155 35% 7%;         /* #0B1712 */
+    --card: 0 0% 100%;                /* #FFFFFF */
+    --card-foreground: 155 35% 7%;
+    --elevated: 150 27% 94%;          /* #ECF4F0 */
+    --forest: 157 53% 15%;            /* #123B2B */
+    --popover: 0 0% 100%;
+    --popover-foreground: 155 35% 7%;
+    --primary: 161 94% 30%;           /* #059669 AA contrast on light */
+    --primary-deep: 163 94% 24%;      /* #047857 */
+    --primary-foreground: 0 0% 100%;
+    --jade: 160 84% 39%;              /* #10B981 */
+    --mint: 149 80% 90%;              /* #D1FAE5 */
+    --secondary: 150 27% 94%;
+    --secondary-foreground: 155 35% 7%;
+    --muted: 150 22% 93%;
+    --muted-foreground: 152 14% 35%;  /* AA readable muted ink */
+    --accent: 149 52% 92%;
+    --accent-foreground: 157 53% 15%;
+    --destructive: 0 72% 51%;         /* #DC2626 AA on light */
+    --destructive-foreground: 0 0% 100%;
+    --warning: 32 90% 37%;            /* #B45309 AA on light */
+    --warning-foreground: 0 0% 100%;
+    --border: 150 20% 85%;            /* #D3E1DA */
+    --input: 150 20% 85%;
+    --ring: 161 94% 30%;
+    --chart-1: 161 94% 30%;
+    --chart-2: 0 72% 51%;
+    --chart-3: 160 84% 39%;
+    --chart-4: 32 90% 37%;
+    --chart-5: 157 53% 15%;
+    --radius: 0.75rem;
+    color-scheme: light;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply bg-background text-foreground;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    overflow-x: hidden;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.025em;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form controls */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  @media (min-width: 768px) {
+    input,
+    select,
+    textarea {
+      font-size: 0.875rem;
+    }
+  }
 }
 
-code {
-    font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
-}
-
-@layer base {
-    :root {
-        --background: 45 45% 98%;
-        --foreground: 20 5% 10%;
-        --card: 0 0% 100%;
-        --card-foreground: 20 5% 10%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 20 5% 10%;
-        --primary: 99 22% 33%;
-        --primary-foreground: 0 0% 100%;
-        --secondary: 40 24% 93%;
-        --secondary-foreground: 20 5% 10%;
-        --muted: 40 24% 93%;
-        --muted-foreground: 25 5% 40%;
-        --accent: 14 57% 52%;
-        --accent-foreground: 0 0% 100%;
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 28 12% 89%;
-        --input: 28 12% 89%;
-        --ring: 99 22% 33%;
-        --chart-1: 99 22% 33%;
-        --chart-2: 14 57% 52%;
-        --chart-3: 199 50% 43%;
-        --chart-4: 38 76% 50%;
-        --chart-5: 163 36% 39%;
-        --radius: 0.45rem;
-    }
-}
-
-@layer base {
-    * {
-        @apply border-border;
-    }
-
-    body {
-        @apply bg-background text-foreground;
-        background-color: #fdfbf7;
-        overflow-x: hidden;
-    }
-
-    h1,
-    h2,
-    h3,
-    h4 {
-        font-family: "Cabinet Grotesk", sans-serif;
-        letter-spacing: -0.02em;
-    }
-}
-
-@layer base {
-    [data-debug-wrapper="true"] {
-        display: contents !important;
-    }
-
-    [data-debug-wrapper="true"] > * {
-        margin-left: inherit;
-        margin-right: inherit;
-        margin-top: inherit;
-        margin-bottom: inherit;
-        padding-left: inherit;
-        padding-right: inherit;
-        padding-top: inherit;
-        padding-bottom: inherit;
-        column-gap: inherit;
-        row-gap: inherit;
-        gap: inherit;
-        border-left-width: inherit;
-        border-right-width: inherit;
-        border-top-width: inherit;
-        border-bottom-width: inherit;
-        border-left-style: inherit;
-        border-right-style: inherit;
-        border-top-style: inherit;
-        border-bottom-style: inherit;
-        border-left-color: inherit;
-        border-right-color: inherit;
-        border-top-color: inherit;
-        border-bottom-color: inherit;
-    }
+@layer utilities {
+  .tabular-money {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "cv05" 1;
+  }
 }
