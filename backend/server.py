@@ -98,7 +98,9 @@ async def get_current_user(
 ) -> dict[str, Any]:
     token = credentials.credentials
     try:
-        payload = jwt.decode(token, jwt_secret, algorithms=[jwt_algorithm])
+        payload = jwt.decode(
+            token, jwt_secret, algorithms=[jwt_algorithm], options={"require_exp": True, "require_sub": True}
+        )
         user_id = payload.get("sub")
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid token")
@@ -437,7 +439,7 @@ async def generate_ai_advisor_analysis(
         )
         return response.text or ""
     except Exception as error:  # pragma: no cover - external API fallback
-        logger.warning("Advisor AI generation failed: %s", error)
+        logger.warning("Advisor AI generation failed: %s", type(error).__name__)
         return ""
 
 
@@ -502,7 +504,6 @@ def advisor_pdf_content(review_data: dict[str, Any]) -> str:
 async def generate_ai_section(
     prompt: str,
     summary: dict[str, Any],
-    sample_transactions: list[dict[str, Any]],
 ) -> str:
     if not gemini_api_key or not gemini_model or not prompt.strip():
         return ""
@@ -511,12 +512,12 @@ async def generate_ai_section(
         from google import genai
 
         client_gemini = genai.Client(api_key=gemini_api_key)
+        totals = {key: summary[key] for key in ("income", "expenses", "net", "transaction_count")}
         prompt_payload = (
             "You are a financial analyst. Keep response concise and practical. "
             "Use markdown with short headings and bullet points.\n"
             f"User instruction: {prompt}\n"
-            f"Financial summary: {summary}\n"
-            f"Transaction samples: {sample_transactions[:12]}"
+            f"Financial summary: {totals}"
         )
 
         candidate_models = [gemini_model, "gemini-2.5-flash", "gemini-1.5-flash"]
@@ -533,11 +534,11 @@ async def generate_ai_section(
                 if response.text:
                     return response.text
             except Exception as model_error:  # pragma: no cover - external API fallback
-                logger.warning("Gemini model %s failed: %s", model_name, model_error)
+                logger.warning("Gemini model generation failed: %s", type(model_error).__name__)
 
         return ""
     except Exception as error:  # pragma: no cover - external API fallback
-        logger.warning("Gemini generation failed: %s", error)
+        logger.warning("Gemini generation failed: %s", type(error).__name__)
         return ""
 
 
@@ -892,7 +893,7 @@ async def plaid_link_token(
         timeout=30,
     )
     if response.status_code >= 400:
-        logger.warning("Plaid link token failed: %s", response.text)
+        logger.warning("Plaid link token failed: HTTP %s", response.status_code)
         raise HTTPException(status_code=400, detail="Unable to create Plaid link token")
 
     body = response.json()
@@ -1061,7 +1062,7 @@ async def sync_plaid_item(
             pass
         plaid_error_code = error_payload.get("error_code")
         if plaid_error_code in {"PRODUCT_NOT_READY", "NO_TRANSACTIONS_AVAILABLE"}:
-            logger.info("Plaid transactions not ready yet for item %s", item.get("item_id"))
+            logger.info("Plaid transactions not ready yet")
             transactions_pending = True
             pending_reason = plaid_error_code
         else:
@@ -1123,7 +1124,7 @@ async def plaid_exchange_public_token(
         timeout=30,
     )
     if response.status_code >= 400:
-        logger.warning("Plaid exchange failed: %s", response.text)
+        logger.warning("Plaid exchange failed: HTTP %s", response.status_code)
         raise HTTPException(status_code=400, detail="Unable to exchange public token")
 
     body = response.json()
@@ -1554,7 +1555,7 @@ async def generate_report(
 
     transactions = await db.transactions.find(query, {"_id": 0}).to_list(2000)
     summary = summarize_transactions(transactions)
-    ai_section = await generate_ai_section(payload.prompt, summary, transactions)
+    ai_section = await generate_ai_section(payload.prompt, summary)
     report_content = report_body(summary, payload.filters.model_dump(), ai_section, now_iso())
 
     report_doc = {
@@ -1624,10 +1625,15 @@ async def plaid_webhook() -> dict[str, str]:
 
 
 app.include_router(api_router)
+
+allowed_origins = [
+    origin.strip() for origin in os.environ.get(
+        "CORS_ORIGINS", "https://financeflow-pro-sigma.vercel.app"
+    ).split(",") if origin.strip() and "*" not in origin
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )

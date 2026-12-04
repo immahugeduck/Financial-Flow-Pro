@@ -1,0 +1,7 @@
+# Security maintenance
+
+- Triage Financial Flow Security Watch alerts by affected service, deployed version, production reachability, financial data access and confirmed exploitation. Assign an owner and track verification to closure. Use GitHub advisories, maintainers and CISA KEV. [GitHub Advisory Database](https://github.com/advisories/) · [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+- Configure reviewed PRs and mandatory test checks for Main. Use reproducible lockfile installs and approval for new dependencies. Configure dependency and history secret scanning with redacted output, scoped permissions and an escalation owner.
+- Track login failures, authorization denials and rate-limit actions using event type, time, bounded counts and correlation ID. Keep auth headers, request bodies, provider data and financial details out of logs. Set retention and access according to the owner-approved policy.
+- Verify Neon backup capability and recovery objectives. In an isolated environment, restore a backup or synthetic snapshot to a separate approved target. Use distinct credentials, verify schema version, synthetic counts, tenant isolation and ledger totals, then record restore duration and destroy the isolated target only with authorization. Never point an exercise at production.
+- Publish an owner-monitored disclosure channel with acknowledgement and coordination expectations. Track secret owners, environments, scopes and rotation dates without storing secret values.

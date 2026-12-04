@@ -168,7 +168,7 @@ export default function TransactionsPage() {
       ];
       const cell = (value) => {
         let text = String(value ?? "");
-        if (/^[\s]*[=+@-]/.test(text) || /^[\t\r]/.test(text)) text = "'" + text;
+        if (/^\s*[=+@-]/u.test(text.normalize("NFKC")) || /^[\t\r\n]/u.test(text)) text = "'" + text;
         return '"' + text.replace(/"/g, '""') + '"';
       };
       const csv = [
